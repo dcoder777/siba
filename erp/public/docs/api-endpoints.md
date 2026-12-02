@@ -119,6 +119,10 @@ The site (public website & parent portal) and ERP now share a single database **
 - `PUT /hr/leave-requests/{id}`
 - `DELETE /hr/leave-requests/{id}`
 - `POST /hr/leave-requests/approve`
+- `GET /hr/teacher-attendance` — List teacher attendance (filters: `employee_id`, `date`, `from_date`, `to_date`, `status`; teachers default to their own records)
+- `POST /hr/teacher-attendance` — Mark/upsert teacher attendance (`employee_id` optional for teachers if email matches employee, `date`/`attendance_date`, `status`, `check_in`, `check_out`, `remark`)
+- `PUT /hr/teacher-attendance/{id}` — Update teacher attendance record
+- `DELETE /hr/teacher-attendance/{id}` — Delete teacher attendance record
 - `GET /hr/payroll/runs`
 - `DELETE /hr/payroll/runs/{id}`
 - `GET /hr/payroll/items`

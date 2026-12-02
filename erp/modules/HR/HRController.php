@@ -100,11 +100,21 @@ class HRController extends Controller
         $this->ok([], 'Employee deleted');
     }
 
-    public function listLeaveRequests(): void
+    public function listLeaveRequests(array $context = []): void
     {
         [$page, $limit, $offset] = $this->pagination();
         $employeeId = Request::query('employee_id');
         $status = trim((string) Request::query('status', ''));
+
+        if ($this->isTeacherRole($context) && ($employeeId === null || $employeeId === '')) {
+            $ownId = $this->resolveEmployeeIdForUser($context);
+            if ($ownId === null) {
+                $this->listResponse([], 0, $page, $limit, 'leave_requests');
+                return;
+            }
+            $employeeId = (string) $ownId;
+        }
+
         $where = [];
         $params = [];
         if ($employeeId !== null && $employeeId !== '') {
@@ -138,8 +148,12 @@ class HRController extends Controller
     public function leaveRequest(array $context): void
     {
         $payload = Request::json();
-        if (empty($payload['employee_id']) || empty($payload['from_date']) || empty($payload['to_date']) || empty($payload['leave_type'])) {
-            $this->fail('employee_id, from_date, to_date and leave_type are required', 422);
+        $employeeId = $this->resolveTargetEmployeeId($context, $payload['employee_id'] ?? null, 'Teachers can only request leave for themselves');
+        if ($employeeId === -1) {
+            return;
+        }
+        if ($employeeId === null || empty($payload['from_date']) || empty($payload['to_date']) || empty($payload['leave_type'])) {
+            $this->fail('employee_id (or matching employee email), from_date, to_date and leave_type are required', 422);
             return;
         }
 
@@ -151,7 +165,7 @@ class HRController extends Controller
              )'
         );
         $stmt->execute([
-            'employee_id' => $payload['employee_id'],
+            'employee_id' => $employeeId,
             'leave_type' => $payload['leave_type'],
             'from_date' => $payload['from_date'],
             'to_date' => $payload['to_date'],
@@ -159,7 +173,7 @@ class HRController extends Controller
             'requested_by' => $context['user']['id'] ?? null,
         ]);
 
-        $this->ok([], 'Leave request submitted');
+        $this->ok(['employee_id' => $employeeId], 'Leave request submitted');
     }
 
     public function updateLeaveRequest(array $params): void
@@ -317,5 +331,224 @@ class HRController extends Controller
     {
         $this->pdo->prepare('DELETE FROM payroll_runs WHERE id = :id')->execute(['id' => $params['id']]);
         $this->ok([], 'Payroll run deleted');
+    }
+
+    private function ensureTeacherAttendanceTable(): void
+    {
+        $this->pdo->exec(
+            'CREATE TABLE IF NOT EXISTS teacher_attendance (
+                id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                employee_id BIGINT NOT NULL,
+                attendance_date DATE NOT NULL,
+                status ENUM(\'present\', \'absent\', \'late\', \'half_day\', \'leave\') NOT NULL DEFAULT \'present\',
+                check_in TIME NULL,
+                check_out TIME NULL,
+                remark VARCHAR(255) NULL,
+                marked_by INT NULL,
+                created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uniq_teacher_attendance (employee_id, attendance_date),
+                CONSTRAINT fk_teacher_att_employee FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE,
+                CONSTRAINT fk_teacher_att_marked_by FOREIGN KEY (marked_by) REFERENCES users(id) ON DELETE SET NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+    }
+
+    private function isTeacherRole(array $context): bool
+    {
+        $role = strtolower((string) ($context['user']['role_name'] ?? $context['user']['role'] ?? ''));
+        return $role === 'teacher';
+    }
+
+    private function resolveTargetEmployeeId(array $context, mixed $rawEmployeeId, string $forbiddenMsg): ?int
+    {
+        $explicitId = is_numeric($rawEmployeeId) && (int) $rawEmployeeId > 0 ? (int) $rawEmployeeId : null;
+        if ($this->isTeacherRole($context)) {
+            $ownId = $this->resolveEmployeeIdForUser($context);
+            if ($explicitId !== null && $ownId !== null && $explicitId !== $ownId) {
+                $this->fail($forbiddenMsg, 403);
+                return -1;
+            }
+            return $explicitId ?? $ownId;
+        }
+
+        return $explicitId ?? $this->resolveEmployeeIdForUser($context);
+    }
+
+    private function resolveEmployeeIdForUser(array $context): ?int
+    {
+        $email = trim((string) ($context['user']['email'] ?? ''));
+        if ($email === '') {
+            return null;
+        }
+        $stmt = $this->pdo->prepare('SELECT id FROM employees WHERE LOWER(email) = LOWER(:email) LIMIT 1');
+        $stmt->execute(['email' => $email]);
+        $id = $stmt->fetchColumn();
+        return $id !== false ? (int) $id : null;
+    }
+
+    public function listTeacherAttendance(array $context = []): void
+    {
+        $this->ensureTeacherAttendanceTable();
+        [$page, $limit, $offset] = $this->pagination();
+
+        $employeeId = Request::query('employee_id');
+        $date = trim((string) Request::query('date', ''));
+        $fromDate = trim((string) Request::query('from_date', ''));
+        $toDate = trim((string) Request::query('to_date', ''));
+        $status = trim((string) Request::query('status', ''));
+
+        if ($this->isTeacherRole($context) && ($employeeId === null || $employeeId === '')) {
+            $ownId = $this->resolveEmployeeIdForUser($context);
+            if ($ownId === null) {
+                $this->listResponse([], 0, $page, $limit, 'teacher_attendance');
+                return;
+            }
+            $employeeId = (string) $ownId;
+        }
+
+        $where = [];
+        $params = [];
+        if ($employeeId !== null && $employeeId !== '') {
+            $where[] = 'ta.employee_id = :employee_id';
+            $params['employee_id'] = (int) $employeeId;
+        }
+        if ($date !== '') {
+            $where[] = 'ta.attendance_date = :attendance_date';
+            $params['attendance_date'] = $date;
+        }
+        if ($fromDate !== '') {
+            $where[] = 'ta.attendance_date >= :from_date';
+            $params['from_date'] = $fromDate;
+        }
+        if ($toDate !== '') {
+            $where[] = 'ta.attendance_date <= :to_date';
+            $params['to_date'] = $toDate;
+        }
+        if ($status !== '') {
+            $where[] = 'ta.status = :status';
+            $params['status'] = $status;
+        }
+
+        $whereSql = empty($where) ? '' : ' WHERE ' . implode(' AND ', $where);
+
+        $countStmt = $this->pdo->prepare('SELECT COUNT(*) AS c FROM teacher_attendance ta' . $whereSql);
+        $countStmt->execute($params);
+        $total = (int) $countStmt->fetch()['c'];
+
+        $stmt = $this->pdo->prepare(
+            'SELECT ta.*, e.employee_code, e.name, e.department, e.designation
+             FROM teacher_attendance ta
+             JOIN employees e ON e.id = ta.employee_id' . $whereSql . '
+             ORDER BY ta.attendance_date DESC, ta.id DESC
+             LIMIT :limit OFFSET :offset'
+        );
+        foreach ($params as $k => $v) {
+            $stmt->bindValue(':' . $k, $v);
+        }
+        $stmt->bindValue(':limit', $limit, \PDO::PARAM_INT);
+        $stmt->bindValue(':offset', $offset, \PDO::PARAM_INT);
+        $stmt->execute();
+
+        $this->listResponse($stmt->fetchAll(), $total, $page, $limit, 'teacher_attendance');
+    }
+
+    public function markTeacherAttendance(array $context): void
+    {
+        $this->ensureTeacherAttendanceTable();
+        $payload = Request::json();
+
+        $employeeId = $this->resolveTargetEmployeeId($context, $payload['employee_id'] ?? null, 'Teachers can only mark their own attendance');
+        if ($employeeId === -1) {
+            return;
+        }
+
+        if ($employeeId === null || $employeeId <= 0) {
+            $this->fail('employee_id is required (or user email must match an employee record)', 422);
+            return;
+        }
+
+        $empCheck = $this->pdo->prepare('SELECT id FROM employees WHERE id = :id LIMIT 1');
+        $empCheck->execute(['id' => $employeeId]);
+        if (!$empCheck->fetch()) {
+            $this->fail('Employee not found', 404);
+            return;
+        }
+
+        $date = trim((string) ($payload['date'] ?? ($payload['attendance_date'] ?? date('Y-m-d'))));
+        $status = strtolower(trim((string) ($payload['status'] ?? 'present')));
+        $allowedStatuses = ['present', 'absent', 'late', 'half_day', 'leave'];
+        if (!in_array($status, $allowedStatuses, true)) {
+            $this->fail('status must be one of: ' . implode(', ', $allowedStatuses), 422);
+            return;
+        }
+
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO teacher_attendance (employee_id, attendance_date, status, check_in, check_out, remark, marked_by, created_at)
+             VALUES (:employee_id, :attendance_date, :status, :check_in, :check_out, :remark, :marked_by, NOW())
+             ON DUPLICATE KEY UPDATE
+                status = VALUES(status),
+                check_in = COALESCE(VALUES(check_in), check_in),
+                check_out = COALESCE(VALUES(check_out), check_out),
+                remark = COALESCE(VALUES(remark), remark),
+                marked_by = VALUES(marked_by)'
+        );
+        $stmt->execute([
+            'employee_id' => $employeeId,
+            'attendance_date' => $date,
+            'status' => $status,
+            'check_in' => isset($payload['check_in']) && trim((string) $payload['check_in']) !== '' ? trim((string) $payload['check_in']) : null,
+            'check_out' => isset($payload['check_out']) && trim((string) $payload['check_out']) !== '' ? trim((string) $payload['check_out']) : null,
+            'remark' => isset($payload['remark']) ? trim((string) $payload['remark']) : null,
+            'marked_by' => $context['user']['id'] ?? null,
+        ]);
+
+        $this->ok([
+            'employee_id' => $employeeId,
+            'attendance_date' => $date,
+            'status' => $status,
+        ], 'Teacher attendance saved');
+    }
+
+    public function updateTeacherAttendance(array $params): void
+    {
+        $this->ensureTeacherAttendanceTable();
+        $id = (int) ($params['id'] ?? 0);
+        $existingStmt = $this->pdo->prepare('SELECT * FROM teacher_attendance WHERE id = :id LIMIT 1');
+        $existingStmt->execute(['id' => $id]);
+        $existing = $existingStmt->fetch();
+        if (!$existing) {
+            $this->fail('Attendance record not found', 404);
+            return;
+        }
+
+        $payload = Request::json();
+        $status = array_key_exists('status', $payload) ? strtolower(trim((string) $payload['status'])) : $existing['status'];
+        $allowedStatuses = ['present', 'absent', 'late', 'half_day', 'leave'];
+        if (!in_array($status, $allowedStatuses, true)) {
+            $this->fail('status must be one of: ' . implode(', ', $allowedStatuses), 422);
+            return;
+        }
+
+        $this->pdo->prepare(
+            'UPDATE teacher_attendance
+             SET status = :status, check_in = :check_in, check_out = :check_out, remark = :remark
+             WHERE id = :id'
+        )->execute([
+            'id' => $id,
+            'status' => $status,
+            'check_in' => array_key_exists('check_in', $payload) ? ($payload['check_in'] !== '' ? $payload['check_in'] : null) : $existing['check_in'],
+            'check_out' => array_key_exists('check_out', $payload) ? ($payload['check_out'] !== '' ? $payload['check_out'] : null) : $existing['check_out'],
+            'remark' => array_key_exists('remark', $payload) ? $payload['remark'] : $existing['remark'],
+        ]);
+
+        $this->ok([], 'Teacher attendance updated');
+    }
+
+    public function deleteTeacherAttendance(array $params): void
+    {
+        $this->ensureTeacherAttendanceTable();
+        $this->pdo->prepare('DELETE FROM teacher_attendance WHERE id = :id')->execute(['id' => (int) ($params['id'] ?? 0)]);
+        $this->ok([], 'Teacher attendance deleted');
     }
 }

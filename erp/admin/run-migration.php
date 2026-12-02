@@ -464,6 +464,24 @@ run_ddl($pdo, 'Contact Enquiries Submissions', "
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ", $results);
 
+run_ddl($pdo, 'Teacher Attendance', "
+    CREATE TABLE IF NOT EXISTS teacher_attendance (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        employee_id BIGINT NOT NULL,
+        attendance_date DATE NOT NULL,
+        status ENUM('present', 'absent', 'late', 'half_day', 'leave') NOT NULL DEFAULT 'present',
+        check_in TIME NULL,
+        check_out TIME NULL,
+        remark VARCHAR(255) NULL,
+        marked_by INT NULL,
+        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uniq_teacher_attendance (employee_id, attendance_date),
+        CONSTRAINT fk_teacher_att_employee FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE,
+        CONSTRAINT fk_teacher_att_marked_by FOREIGN KEY (marked_by) REFERENCES users(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+", $results);
+
 // Default house seeds if empty
 $houseCount = (int) $pdo->query("SELECT COUNT(*) FROM houses")->fetchColumn();
 if ($houseCount === 0) {

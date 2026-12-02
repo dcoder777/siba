@@ -2341,9 +2341,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [employee_id, leave_type, from_date, to_date]
+              required: [leave_type, from_date, to_date]
               properties:
-                employee_id: { type: integer, example: 1 }
+                employee_id: { type: integer, example: 1, description: "Optional for teacher role when user email matches employees.email" }
                 leave_type: { type: string, example: "Casual Leave" }
                 from_date: { type: string, format: date, example: "2026-10-20" }
                 to_date: { type: string, format: date, example: "2026-10-22" }
@@ -2416,6 +2416,91 @@ paths:
                 status: approved
       responses:
         '200': { description: Updated }
+
+  /hr/teacher-attendance:
+    get:
+      tags: [HR]
+      summary: List teacher attendance records
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1, example: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 20, example: 20 }
+        - in: query
+          name: employee_id
+          schema: { type: integer, example: 1 }
+        - in: query
+          name: date
+          schema: { type: string, format: date, example: "2026-12-02" }
+        - in: query
+          name: from_date
+          schema: { type: string, format: date, example: "2026-12-01" }
+        - in: query
+          name: to_date
+          schema: { type: string, format: date, example: "2026-12-31" }
+        - in: query
+          name: status
+          schema: { type: string, enum: [present, absent, late, half_day, leave], example: present }
+      responses:
+        '200': { description: OK }
+    post:
+      tags: [HR]
+      summary: Mark teacher attendance (upsert by employee_id and date)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                employee_id: { type: integer, example: 1, description: "Optional for teacher role when user email matches employees.email" }
+                date: { type: string, format: date, example: "2026-12-02" }
+                status: { type: string, enum: [present, absent, late, half_day, leave], default: present, example: present }
+                check_in: { type: string, example: "08:30:00" }
+                check_out: { type: string, example: "15:30:00" }
+                remark: { type: string, example: "On time" }
+              example:
+                date: "2026-12-02"
+                status: present
+                check_in: "08:30:00"
+                remark: "On time"
+      responses:
+        '200': { description: Saved }
+
+  /hr/teacher-attendance/{id}:
+    put:
+      tags: [HR]
+      summary: Update teacher attendance record
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, example: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string, enum: [present, absent, late, half_day, leave], example: late }
+                check_in: { type: string, example: "09:15:00" }
+                check_out: { type: string, example: "15:30:00" }
+                remark: { type: string, example: "Traffic delay" }
+      responses:
+        '200': { description: Updated }
+    delete:
+      tags: [HR]
+      summary: Delete teacher attendance record
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, example: 1 }
+      responses:
+        '200': { description: Deleted }
 
   /hr/payroll/runs:
     get:

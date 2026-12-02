@@ -120,11 +120,15 @@ return function (Router $router, array $context): void {
     $router->add('POST', '/api/v1/hr/employees', fn() => $hr->createEmployee(), true, ['admin', 'hr'], 'hr');
     $router->add('PUT', '/api/v1/hr/employees/{id}', fn($p) => $hr->updateEmployee($p), true, ['admin', 'hr'], 'hr');
     $router->add('DELETE', '/api/v1/hr/employees/{id}', fn($p) => $hr->deleteEmployee($p), true, ['admin', 'hr'], 'hr');
-    $router->add('GET', '/api/v1/hr/leave-requests', fn() => $hr->listLeaveRequests(), true, ['admin', 'hr', 'teacher'], 'hr');
+    $router->add('GET', '/api/v1/hr/leave-requests', fn($_, $ctx) => $hr->listLeaveRequests($ctx), true, ['admin', 'hr', 'teacher'], 'hr');
     $router->add('POST', '/api/v1/hr/leave-requests', fn($_, $ctx) => $hr->leaveRequest($ctx), true, ['admin', 'hr', 'teacher'], 'hr');
     $router->add('PUT', '/api/v1/hr/leave-requests/{id}', fn($p) => $hr->updateLeaveRequest($p), true, ['admin', 'hr'], 'hr');
     $router->add('DELETE', '/api/v1/hr/leave-requests/{id}', fn($p) => $hr->deleteLeaveRequest($p), true, ['admin', 'hr'], 'hr');
     $router->add('POST', '/api/v1/hr/leave-requests/approve', fn($_, $ctx) => $hr->approveLeave($ctx), true, ['admin', 'hr'], 'hr');
+    $router->add('GET', '/api/v1/hr/teacher-attendance', fn($_, $ctx) => $hr->listTeacherAttendance($ctx), true, ['admin', 'hr', 'teacher'], 'hr');
+    $router->add('POST', '/api/v1/hr/teacher-attendance', fn($_, $ctx) => $hr->markTeacherAttendance($ctx), true, ['admin', 'hr', 'teacher'], 'hr');
+    $router->add('PUT', '/api/v1/hr/teacher-attendance/{id}', fn($p) => $hr->updateTeacherAttendance($p), true, ['admin', 'hr'], 'hr');
+    $router->add('DELETE', '/api/v1/hr/teacher-attendance/{id}', fn($p) => $hr->deleteTeacherAttendance($p), true, ['admin', 'hr'], 'hr');
     $router->add('GET', '/api/v1/hr/payroll/runs', fn() => $hr->listPayrollRuns(), true, ['admin', 'hr', 'finance'], 'hr');
     $router->add('GET', '/api/v1/hr/payroll/items', fn() => $hr->listPayrollItems(), true, ['admin', 'hr', 'finance'], 'hr');
     $router->add('POST', '/api/v1/hr/payroll/generate', fn() => $hr->generatePayroll(), true, ['admin', 'hr', 'finance'], 'hr');

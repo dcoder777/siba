@@ -13,6 +13,8 @@ Custom School ERP backend built without frameworks, designed for:
 
 ## Modules Included (MVP)
 - Student & Academic Management
+- Admissions: control online parent application availability from `Admissions -> Application Settings`; parent registration remains available when applications are closed.
+- Website Header Notice: change the scrolling public-site header message and toggle its visibility from `Communication & Content -> Website Header Notice`.
 - Financial Management
 - Operations Management
 - HR & Payroll
