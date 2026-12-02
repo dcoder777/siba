@@ -1,0 +1,7 @@
+{
+  "git.ignoredRepositories": [
+    "erp",
+    "site",
+    "erp/old"
+  ]
+}
