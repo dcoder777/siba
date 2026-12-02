@@ -17,6 +17,7 @@ error_log
 
 # Nested sites
 site/
+erp/old/
 
 # Scratch and test files
 erp/scratch.php
