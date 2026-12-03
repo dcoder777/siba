@@ -34,13 +34,14 @@ return function (Router $router, array $context): void {
 
     $router->add('POST', '/api/v1/auth/login', fn() => $auth->login(), false);
     $router->add('GET', '/api/v1/auth/me', fn($_, $ctx) => $auth->me($ctx), true);
+    $router->add('GET', '/api/v1/dashboard', fn($_, $ctx) => $reports->roleDashboard($ctx), true);
 
-    $router->add('GET', '/api/v1/students', fn() => $students->list(), true, ['admin', 'teacher', 'finance'], 'students');
+    $router->add('GET', '/api/v1/students', fn($_, $ctx) => $students->list($ctx), true, ['admin', 'teacher', 'finance'], 'students');
     $router->add('POST', '/api/v1/students', fn() => $students->create(), true, ['admin'], 'students');
     $router->add('PUT', '/api/v1/students/{id}', fn($p) => $students->update($p), true, ['admin'], 'students');
     $router->add('DELETE', '/api/v1/students/{id}', fn($p) => $students->delete($p), true, ['admin'], 'students');
     $router->add('POST', '/api/v1/students/{id}/restore', fn($p) => $students->restore($p), true, ['admin'], 'students');
-    $router->add('GET', '/api/v1/students/attendance', fn() => $students->listAttendance(), true, ['admin', 'teacher'], 'students');
+    $router->add('GET', '/api/v1/students/attendance', fn($_, $ctx) => $students->listAttendance($ctx), true, ['admin', 'teacher'], 'students');
     $router->add('POST', '/api/v1/students/attendance', fn($_, $ctx) => $students->createAttendance($ctx), true, ['admin', 'teacher'], 'students');
     $router->add('PUT', '/api/v1/students/attendance/{id}', fn($p) => $students->updateAttendance($p), true, ['admin', 'teacher'], 'students');
     $router->add('DELETE', '/api/v1/students/attendance/{id}', fn($p) => $students->deleteAttendance($p), true, ['admin', 'teacher'], 'students');
@@ -48,9 +49,9 @@ return function (Router $router, array $context): void {
     $router->add('POST', '/api/v1/students/lifecycle', fn() => $students->createLifecycle(), true, ['admin'], 'students');
     $router->add('PUT', '/api/v1/students/lifecycle/{id}', fn($p) => $students->updateLifecycle($p), true, ['admin'], 'students');
     $router->add('DELETE', '/api/v1/students/lifecycle/{id}', fn($p) => $students->deleteLifecycle($p), true, ['admin'], 'students');
-    $router->add('GET', '/api/v1/students/classes', fn() => $students->classes(), true, ['admin', 'teacher', 'finance', 'parent', 'student'], 'students');
-    $router->add('GET', '/api/v1/classes', fn() => $students->classes(), true, ['admin', 'teacher', 'finance', 'parent', 'student'], 'students');
-    $router->add('GET', '/api/v1/students/{id}', fn($p) => $students->show($p), true, ['admin', 'teacher', 'finance'], 'students');
+    $router->add('GET', '/api/v1/students/classes', fn($_, $ctx) => $students->classes($ctx), true, ['admin', 'teacher', 'finance', 'parent', 'student'], 'students');
+    $router->add('GET', '/api/v1/classes', fn($_, $ctx) => $students->classes($ctx), true, ['admin', 'teacher', 'finance', 'parent', 'student'], 'students');
+    $router->add('GET', '/api/v1/students/{id}', fn($p, $ctx) => $students->show($p, $ctx), true, ['admin', 'teacher', 'finance'], 'students');
 
     $router->add('GET', '/api/v1/academics/subjects', fn() => $academics->listSubjects(), true, ['admin', 'teacher'], 'academics');
     $router->add('POST', '/api/v1/academics/subjects', fn() => $academics->createSubject(), true, ['admin'], 'academics');
@@ -91,7 +92,7 @@ return function (Router $router, array $context): void {
     $router->add('PUT', '/api/v1/finance/reconciliation/{id}', fn($p) => $finance->updateReconciliation($p), true, ['admin', 'finance'], 'finance');
     $router->add('DELETE', '/api/v1/finance/reconciliation/{id}', fn($p) => $finance->deleteReconciliation($p), true, ['admin', 'finance'], 'finance');
 
-    $router->add('GET', '/api/v1/operations/timetable', fn() => $operations->listTimetables(), true, ['admin'], 'operations');
+    $router->add('GET', '/api/v1/operations/timetable', fn($_, $ctx) => $operations->listTimetables($ctx), true, ['admin', 'teacher']);
     $router->add('POST', '/api/v1/operations/timetable', fn() => $operations->saveTimetable(), true, ['admin'], 'operations');
     $router->add('PUT', '/api/v1/operations/timetable/{id}', fn($p) => $operations->updateTimetable($p), true, ['admin'], 'operations');
     $router->add('DELETE', '/api/v1/operations/timetable/{id}', fn($p) => $operations->deleteTimetable($p), true, ['admin'], 'operations');
@@ -211,9 +212,9 @@ return function (Router $router, array $context): void {
     $router->add('DELETE', '/api/v1/operations/fleet/vehicles/{id}', fn($p) => $operations->deleteVehicle($p), true, ['admin'], 'operations');
 
     // ═══════════════════ MODULE 7: COMMUNICATION & CONTENT ═══════════════════
-    $router->add('GET', '/api/v1/communication/announcements', fn() => $communication->listAnnouncements(), true, ['admin', 'teacher', 'parent', 'student'], 'communication');
-    $router->add('POST', '/api/v1/communication/announcements', fn() => $communication->createAnnouncement(), true, ['admin'], 'communication');
-    $router->add('GET', '/api/v1/communication/announcements/{id}', fn($p) => $communication->getAnnouncement($p), true, ['admin', 'teacher', 'parent', 'student'], 'communication');
+    $router->add('GET', '/api/v1/communication/announcements', fn($_, $ctx) => $communication->listAnnouncements($ctx), true, ['admin', 'teacher', 'parent', 'student'], 'communication');
+    $router->add('POST', '/api/v1/communication/announcements', fn($_, $ctx) => $communication->createAnnouncement($ctx), true, ['admin'], 'communication');
+    $router->add('GET', '/api/v1/communication/announcements/{id}', fn($p, $ctx) => $communication->getAnnouncement($p, $ctx), true, ['admin', 'teacher', 'parent', 'student'], 'communication');
     $router->add('DELETE', '/api/v1/communication/announcements/{id}', fn($p) => $communication->deleteAnnouncement($p), true, ['admin'], 'communication');
     $router->add('GET', '/api/v1/content/pages', fn() => $communication->listPages(), true, ['admin'], 'content');
     $router->add('GET', '/api/v1/content/pages/{slug}', fn($p) => $communication->getPage($p), true, ['admin'], 'content');

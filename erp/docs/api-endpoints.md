@@ -25,6 +25,7 @@ The site (public website & parent portal) and ERP now share a single database **
 ## Auth
 - `POST /auth/login`
 - `GET /auth/me`
+- `GET /dashboard` — Role-scoped dashboard summary (returns `user`, `roles`, and `metrics` including `metrics.teacher` for teachers)
 
 ## Students
 - `GET /students`
